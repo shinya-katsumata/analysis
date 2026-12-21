@@ -53,6 +53,8 @@ HB.mixin Record isMeasurableSet (d : measure_display) (T : measurableType d) (A 
 #[short(type="mset")]
 HB.structure Definition MeasurableSet d T := { A of isMeasurableSet d T A }.
 
+Notation "Sigma( T )" := ([set: mset T]).
+
 Arguments mset_is_measurable {d T}.
 
 Definition mset_of {d : measure_display} (T : measurableType d) (A : set T) (m : measurable A) : mset T :=
@@ -65,7 +67,7 @@ Variable T : measurableType d.
 
 Local Open Scope classical_set_scope.
 
-Lemma msetT_measurable : [set: mset T] = measurable.
+Lemma msetT_measurable : Sigma(T) = measurable.
 apply seteqP.
 split => x //= _.
 by exact: mset_is_measurable.
@@ -140,7 +142,22 @@ Section TheSubprobabilitymeasure.
     then mu (mset_of _ H) else 0%:E.
   Definition rest (mu : set T -> \bar R) (A : mset T) : \bar R :=
     mu A.
-  Lemma rest_ext (mu : mset T -> \bar R) : forall (A : mset T), rest (ext mu) A = mu A.
+  Lemma rest_eq (mu nu : set T -> \bar R) : rest mu = rest nu <-> forall A : mset T, mu A = nu A.
+    split.
+    - rw /rest.
+      move => H U.
+      suff: forall f g x, f = g -> f x = g x => A.
+      by move: (A _ _ (fun A : mset T => mu A) (fun A : mset T => nu A) U H).
+      move => T0 f g x H2.
+      by rw H2.
+    - rw /rest.
+      move => H.
+      apply funext => U.
+      exact (H U).
+  Qed.
+    
+  Lemma rest_ext (mu : mset T -> \bar R) : rest (ext mu) = mu.
+    apply funext.
     move => A.
     move: (mset_is_measurable A) => B.
     rewrite /ext /rest => //=.
@@ -148,141 +165,41 @@ Section TheSubprobabilitymeasure.
     - by rewrite mset_eta.
     - by [].
   Qed.
-  Lemma ext_rest (mu : set T -> \bar R) : forall (A : set T), measurable A -> ext (rest mu) A = mu A.
-    move => A B.
-    rewrite /ext /rest => //=.
-    case: pselect => [Q | ].
-    reflexivity.
-    move => nB.
-    move : (nB B).
-    by [].
+  Lemma rest_ext_rest (mu : set T -> \bar R) : rest (ext (rest mu)) = rest mu.
+    by rw rest_ext.
   Qed.
-
-  Lemma ext_rest_mset (mu : set T -> \bar R) : forall (A : mset T), ext (rest mu) A = mu A.
-    move => A.
-    have B:=mset_is_measurable A.
-    exact: ext_rest.
+  Lemma rest_ext_eqsigma (mu : set T -> \bar R) : forall U : mset T, (ext (rest mu)) U = mu U.
+  Proof.
+    rw -rest_eq.
+    by exact (rest_ext_rest mu).
   Qed.
-    
 End TheSubprobabilitymeasure.
 
 HB.mixin Record isTheSubProbability d (T : measurableType d) (R : realType)
   (mu : mset T -> \bar R) := {
-    ext_mu : @subprobability d T R;
-    eq_ext : @ext d T R mu = ext_mu
+    mcmsr : @subprobability d T R;
+    eq_rest : mu = rest mcmsr
   }.
-
 #[short(type=thesubprobability)]
 HB.structure Definition TheSubProbability d (T : measurableType d) (R : realType)
   := {mu of isTheSubProbability d T R mu }.
+Arguments mcmsr {d T R}.
 
-Arguments ext_mu {d T R}.
-
-Section ext_instance.
-Variable d : measure_display.
-Variable T : measurableType d.
-Variable R : realType.
-Variable mu : @thesubprobability d T R.
-Let ext_measure0 : ext mu set0 = 0.
-  rewrite eq_ext.
-  by rewrite measure0.
-  Qed.
-Let ext_measure_ge0  : forall x, (0 <= ext mu x)%E.
-  move => x.
-  rewrite eq_ext.
-  exact: measure_ge0.
-Qed.
-Let ext_measure_semi_sigma_additive : semi_sigma_additive (ext mu).
-  rewrite eq_ext.
-  exact: measure_semi_sigma_additive.
-Qed.
-Let ext_sprobability_setT : (ext mu setT <= 1)%E.
-  rewrite eq_ext.
-  exact: sprobability_setT.
-Qed.
-
-HB.instance Definition _ :=
-  @isMeasure.Build d T R (ext mu)
-    ext_measure0
-    ext_measure_ge0
-    ext_measure_semi_sigma_additive.
-HB.instance Definition _ :=
-  @Measure_isSubProbability.Build d T R (ext mu)
-    ext_sprobability_setT.
-End ext_instance.
-
-Section rest_instance.
+Section rest_isTheSubProbability.
 Variable d : measure_display.
 Variable T : measurableType d.
 Variable R : realType.
 Variable mu : @subprobability d T R.
 
-Definition norm := ext (rest mu).
-
-Let norm_eq_ext : @ext d T R (rest (ext (rest mu))) = (ext (rest mu)).
-  apply: funext => A.
-  rewrite {1}/ext [in RHS]/ext.
-  case:pselect => //U.
-  by rewrite rest_ext.
-Qed.  
-
-Let norm_measure0 : norm set0 = 0.
-  rewrite /norm /ext.
-  case: pselect => // U.
-  rewrite /rest /=.
-  exact: measure0.
-Qed.
-Let norm_measure_ge0  : forall x, (0 <= norm x)%E.
-  move => x.
-  rewrite /norm /ext.
-  case: pselect => //.
-Qed.
-Let norm_measure_semi_sigma_additive : semi_sigma_additive norm.
-  move => U H1 H2 H3.
-  under [X in fmap X]funext => n.
-    under eq_bigr => i _.
-    rewrite (_ : norm (U i) = mu (U i)).
-      rewrite /norm /ext.
-      case: pselect => // V.
-      over.
-    over.
-
-  rewrite -/(subset _ _).
-  rewrite -/(cvg_to _ _).
-  
-  rewrite (_ : norm (\bigcup_n U n) = mu (\bigcup_n U n)).
-    rewrite /norm /ext.
-    by case: pselect => // V.
-    
-  exact: measure_semi_sigma_additive.
-Qed.
-
-Let norm_sprobability_setT : (norm setT <= 1)%E.
-  rewrite /norm /ext.
-  case: pselect => // => U.
-  exact: sprobability_setT.
-Qed.
-
+Let rmu := rest mu.
 HB.instance Definition _ :=
-  @isMeasure.Build d T R norm
-    norm_measure0
-    norm_measure_ge0
-    norm_measure_semi_sigma_additive.
-HB.instance Definition _ :=
-  @Measure_isSubProbability.Build d T R norm
-    norm_sprobability_setT.
-
-HB.instance Definition _ :=
-  @isTheSubProbability.Build d T R (rest norm) 
-    norm
-    norm_eq_ext.
-
-End rest_instance.
-
+  isTheSubProbability.Build d T R
+    rmu
+    (@Logic.eq_refl _ rmu).
+End rest_isTheSubProbability.
 
 Lemma g_sigma_algebraSP {T : Type} (X Y : set_system T) :
-  sigma_algebra [set: T] Y ->
-  <<s X >> `<=` Y <-> X `<=` Y.
+  sigma_algebra setT Y -> <<s X >> `<=` Y <-> X `<=` Y.
 Proof.
 move=> sY; split=> [sXY|]; last exact: smallest_sub.
 by rewrite {sY}; apply: subset_trans sXY; exact: sub_gen_smallest.
@@ -409,14 +326,13 @@ Definition giry : Type := @thesubprobability d T R.
 
 HB.instance Definition _ := gen_eqMixin giry.
 HB.instance Definition _ := gen_choiceMixin giry.
-(*HB.instance Definition _ := isPointed.Build giry mzero.*)
 
 Definition giry_ev (A : mset T) (mu : giry) := mu A.
 
 Definition preimg_giry_ev (A : mset T) : set_system giry :=
-  preimage_set_system [set: giry] (giry_ev A) measurable.
+  preimage_set_system setT (giry_ev A) measurable.
 
-Definition giry_measurable := <<s \bigcup_(A in [set: mset T]) preimg_giry_ev A >>.
+Definition giry_measurable := <<s \bigcup_(A in Sigma(T)) preimg_giry_ev A >>.
 
 Let giry_measurable0 : giry_measurable set0.
 Proof. exact: sigma_algebra0. Qed.
@@ -436,23 +352,7 @@ HB.instance Definition _ :=
   @isMeasurable.Build giry_display giry giry_measurable
     giry_measurable0 giry_measurableC giry_measurableU.
 
-(*
-Goal forall (F : nat -> set nat) (G : nat -> nat),
-    F (G 0%N) = \bigcup_(j in [set: nat]) F (G j).
-Proof.
-From mathcomp Require Import ssrmatching.
-move=> F G.
-ssrpattern (0%N in LHS).
-
-move=> F G.
-apply: bigcup_sup.
-rewrite [X in X `<=` _](_ : _ = (fun x => F x) 0%N)//.
-Fail apply: bigmax_sup.
-rewrite [X in X `<=` _](_ : _ = eta (fun x => F x) 0%N)//.
-apply: bigmax_sup.
-*)
-
-Lemma measurable_giry_ev (A : mset T) : measurable_fun [set: giry] (giry_ev A).
+Lemma measurable_giry_ev (A : mset T) : measurable_fun setT (giry_ev A).
 Proof.
 apply: (@measurability giry_display _ giry _ setT (giry_ev A) measurable).
   by rewrite smallest_id//; exact: sigma_algebra_measurable.
@@ -470,31 +370,28 @@ Variables (A : mset T).
 
 HB.instance Definition _ := isMeasurableFun.Build _ _ _ _ (@giry_ev _ _ R A)
   (measurable_giry_ev A).
-
 End giry_ev_measurable.
 
 Section giry_integral.
 Context {d} {T : measurableType d} {R : realType}.
 
-Definition giry_int (mu : giry T R) (f : T -> \bar R) := \int[ext_mu mu]_x f x.
+Definition giry_int (mu : giry T R) (f : T -> \bar R) := \int[mcmsr mu]_x f x.
 
-Lemma ext_mu_giry_ev mu (A : set T) (mA : measurable A) :
-  ext_mu mu A = giry_ev (mset_of _ mA) mu :> \bar R.
+Lemma ext_mu_giry_ev mu :
+  forall (A : mset T), mcmsr mu A = @giry_ev d T R A mu.
 Proof.
-  rewrite -eq_ext.
-  rewrite /ext.
-  case:pselect => // mA'.
-  rewrite /giry_ev.
-  congr (mu (mset_of _ _)).
-  exact: Prop_irrelevance.
+  rw /giry_ev /=.
+  rw eq_rest.
+  by rw /rest.
 Qed.
+
 (**md The idea is to reconstruct f from simple functions, then use measurability
   of giry_ev. Reference: Tom Avery. Codensity and the Giry monad.
   https://arxiv.org/pdf/1410.4432.
  *)
 Lemma measurable_giry_int (f : T -> \bar R) :
-  measurable_fun [set: T] f -> (forall x, 0 <= f x) ->
-  measurable_fun [set: giry T R] (giry_int ^~ f).
+  measurable_fun setT f -> (forall x, 0 <= f x) ->
+  measurable_fun setT (giry_int ^~ f).
 Proof.
 move=> mf h0.
 pose g := nnsfun_approx measurableT mf.
@@ -508,7 +405,7 @@ have mintgE n : measurable_fun [set: giry T R] (intEg n).
   under [X in measurable_fun _ X]funext do rewrite ext_mu_giry_ev.
   exact: measurable_giry_ev.
 apply: (emeasurable_fun_cvg _ (giry_int ^~ f) mintgE) => mu _.
-rewrite (_ : giry_int mu f = \int[ext_mu mu]_x limn (Eg ^~ x)).
+rewrite (_ : giry_int mu f = \int[mcmsr mu]_x limn (Eg ^~ x)).
   apply: eq_integral => t _.
   by apply/esym/cvg_lim  => //; exact/cvg_nnsfun_approx.
 apply: cvg_monotone_convergence => //.
@@ -559,26 +456,7 @@ Context {d1} {d2} {T1 : measurableType d1} {T2 : measurableType d2}
 Variables (f : {mfun T1 >-> T2}) (* (mu1 : @subprobability d1 T1 R). *)
   (mu1 : giry T1 R).
 
-Let map := pushforward (ext mu1) f.
-
-Let map0 : map set0 = 0.
-Proof.
-  exact (measure0 (ext mu1)).
-Qed.
-
-Let map_ge0 A : 0 <= map A. Proof. exact: measure_ge0. Qed.
-
-Let map_sigma_additive : semi_sigma_additive map.
-Proof. exact: measure_semi_sigma_additive. Qed.
-
-HB.instance Definition _ := isMeasure.Build _ _ _ map
-  map0 map_ge0 map_sigma_additive.
-
-(* used to work before the change of definition of pushforward
-HB.instance Definition _ := Measure.on gMap_ev.
-the change of definition was maybe not a good idea...
-https://github.com/math-comp/analysis/pull/1661
-*)
+Let map := rest (pushforward (mcmsr mu1) f).
 
 Let map_setT : map [set: T2] <= 1.
 Proof. by rewrite /map /pushforward /= sprobability_setT. Qed.
