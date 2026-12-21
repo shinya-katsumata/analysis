@@ -175,15 +175,9 @@ Section TheSubprobabilitymeasure.
   Qed.
 End TheSubprobabilitymeasure.
 
-HB.mixin Record isTheSubProbability d (T : measurableType d) (R : realType)
-  (mu : mset T -> \bar R) := {
-    mcmsr : @subprobability d T R;
-    eq_rest : mu = rest mcmsr
-  }.
-#[short(type=thesubprobability)]
-HB.structure Definition TheSubProbability d (T : measurableType d) (R : realType)
-  := {mu of isTheSubProbability d T R mu }.
-Arguments mcmsr {d T R}.
+Definition thesubprobability d (T : measurableType d) (R : realType) :=
+  { mu : mset T -> \bar R | exists mcmsr, mu = rest mcmsr }.
+
 
 Section rest_isTheSubProbability.
 Variable d : measure_display.
@@ -197,6 +191,8 @@ HB.instance Definition _ :=
     rmu
     (@Logic.eq_refl _ rmu).
 End rest_isTheSubProbability.
+
+Definition themsr : 
 
 Lemma g_sigma_algebraSP {T : Type} (X Y : set_system T) :
   sigma_algebra setT Y -> <<s X >> `<=` Y <-> X `<=` Y.
@@ -456,30 +452,10 @@ Context {d1} {d2} {T1 : measurableType d1} {T2 : measurableType d2}
 Variables (f : {mfun T1 >-> T2}) (* (mu1 : @subprobability d1 T1 R). *)
   (mu1 : giry T1 R).
 
-Let map := rest (pushforward (mcmsr mu1) f).
-
-Let map_setT : map [set: T2] <= 1.
-Proof. by rewrite /map /pushforward /= sprobability_setT. Qed.
-
-HB.instance Definition _ := Measure_isSubProbability.Build _ _ _ map map_setT.
-
-Definition giry_map : giry T2 R.
-  exists (rest map).
-  constructor.
-  exists (norm map).
-  apply/funext=>x.
-  rewrite /ext /rest.
-  case:pselect.  
-  - move => U.
-    rewrite /mset_eta.
-    rewrite /norm /=.
-    by rewrite -ext_rest //.  (* Wiered why forward rewriting fails here? *)
-  - move => H1.
-    rewrite /norm /ext /=.
-    rewrite /norm /ext /=. (* Wiered *)
-    by case: pselect.
-Defined.
+Definition giry_map : giry T2 R := rest (pushforward (mcmsr mu1) f).
 End giry_map.
+
+Check giry_map.
 
 Section giry_map_lemmas.
 Context d1 d2 (T1 : measurableType d1) (T2 : measurableType d2) (R : realType).
