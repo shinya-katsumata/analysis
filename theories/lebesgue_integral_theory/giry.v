@@ -131,7 +131,6 @@ HB.instance Definition _ :=
 End Product_of_mset_is_mset_instance.
 End mset_instances.
 
-
 (*********************)
 Section TheSubprobabilitymeasure.
   Variable d : measure_display.
@@ -165,19 +164,22 @@ Section TheSubprobabilitymeasure.
     - by rewrite mset_eta.
     - by [].
   Qed.
+  
   Lemma rest_ext_rest (mu : set T -> \bar R) : rest (ext (rest mu)) = rest mu.
     by rw rest_ext.
   Qed.
-  Lemma rest_ext_eqsigma (mu : set T -> \bar R) : forall U : mset T, (ext (rest mu)) U = mu U.
+  
+  Lemma ext_rest_eqsigma (mu : set T -> \bar R) : forall U : mset T, (ext (rest mu)) U = mu U.
   Proof.
     rw -rest_eq.
     by exact (rest_ext_rest mu).
   Qed.
-End TheSubprobabilitymeasure.
 
-Definition thesubprobability d (T : measurableType d) (R : realType) :=
+Definition thesubprobability :=
   { mu : mset T -> \bar R | exists mcmsr, mu = rest mcmsr }.
 
+Definition ext2 : thesubprobability -> @subprobability d T R.
+End TheSubprobabilitymeasure.
 
 Section rest_isTheSubProbability.
 Variable d : measure_display.
